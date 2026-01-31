@@ -1,0 +1,26 @@
+#!/bin/bash
+
+THRESHOLD=50
+TOPIC_ARN="arn:aws:sns:ap-south-1:436471025554:Disk-Usage-Alert"
+HOSTNAME=$(hostname)
+DATE=$(date "+%Y-%m-%d %H:%M:%S")
+SUBJECT="Disk usage Alert"
+BODY=""
+ALERT=false
+
+while read -r filesystem size used avail percent mount; do
+    USAGE=$(echo "$percent" | tr -d '%')
+
+    if [ "$USAGE" -ge "$THRESHOLD" ]; then
+        BODY+="Disk alert from $HOSTNAME at $DATE:\n"
+        BODY+="$mount is at ${USAGE}% usage\n"
+        ALERT=true
+    fi
+done < <(df -h | grep '^/dev')
+
+if [ "$ALERT" = true ]; then
+    aws sns publish \
+        --topic-arn "$TOPIC_ARN" \
+        --subject "$SUBJECT" \
+        --message "$BODY"
+fi
